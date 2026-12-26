@@ -1,0 +1,127 @@
+name: Desktop installers
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/desktop.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-installers
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.actor == github.repository_owner && github.ref == 'refs/heads/main'
+    runs-on: macos-15
+    timeout-minutes: 20
+    outputs:
+      version: ${{ steps.build.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Verify the two Node distributions
+        working-directory: ${{ runner.temp }}
+        run: |
+          set -euo pipefail
+          base=https://nodejs.org/dist/v24.24.0
+          curl --retry 3 -fsSL "$base/node-v24.24.0-darwin-arm64.tar.gz" -o node.tar.gz
+          curl --retry 3 -fsSL "$base/win-x64/node.exe" -o node.exe
+          echo 'a729e07b7a04780eaf657544ab0a6d6c25a64a06f835cbc4caf50d9fe4126e14  node.tar.gz' | shasum -a 256 -c -
+          echo '48d1892809ac34d21aed7b21b3fbf6d6a4273b34a6637215e02f2d8fcefcb38e  node.exe' | shasum -a 256 -c -
+          tar -xzf node.tar.gz
+          echo "$RUNNER_TEMP/node-v24.24.0-darwin-arm64/bin" >> "$GITHUB_PATH"
+      - name: Build, check the Mac payload and query its MCP server
+        id: build
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+        run: |
+          set -euo pipefail
+          brew install makensis
+          npm test
+          version=$(node -p 'require("./package.json").version')
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          export NODE_NOTICE="$RUNNER_TEMP/node-v24.24.0-darwin-arm64/LICENSE"
+          export NODE_WIN="$RUNNER_TEMP/node.exe"
+          node desktop/build.mjs mac win
+          cd output/installers
+          mv LumaSplice-*-Mac-arm64.pkg "LumaSplice-$version-Mac-arm64.pkg"
+          mv LumaSplice-*-Windows-x64.exe "LumaSplice-$version-Windows-x64.exe"
+          pkgutil --expand-full LumaSplice-*-Mac-arm64.pkg "$RUNNER_TEMP/expanded"
+          app="$RUNNER_TEMP/expanded/Payload/LumaSplice.app"
+          codesign --verify --deep --strict "$app"
+          bin="$app/Contents/MacOS/node"
+          echo '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' | "$bin" "$app/Contents/Resources/launch.js" --mcp | node -e 'if (!JSON.parse(require("fs").readFileSync(0)).result.tools.length) process.exit(1)'
+          shasum -a 256 LumaSplice-*.pkg LumaSplice-*.exe > SHA256SUMS.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: desktop
+          path: |
+            output/installers/LumaSplice-*.pkg
+            output/installers/LumaSplice-*.exe
+            output/installers/SHA256SUMS.txt
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
+
+  windows:
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: desktop
+      - name: Install on a clean runner and query the bundled MCP server
+        shell: pwsh
+        run: |
+          $exe = Get-Item .\LumaSplice-*-Windows-x64.exe
+          $p = Start-Process -FilePath $exe.FullName -ArgumentList '/S' -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "Installer failed" }
+          $dir = Join-Path $env:LOCALAPPDATA 'Programs\LumaSplice'
+          $request = '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
+          $reply = $request | & "$dir\node.exe" "$dir\launch.js" --mcp | ConvertFrom-Json
+          if (!$reply.result.tools.Count) { throw "No MCP tools" }
+          Write-Host "Installed with $($reply.result.tools.Count) MCP tools"
+
+  attach:
+    needs: [build, windows]
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.event.head_commit.message, 'Build desktop installers for release draft')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: desktop
+      - name: Attach to the matching draft only, without overwriting or publishing
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          set -euo pipefail
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          sha256sum --check SHA256SUMS.txt
+          cat SHA256SUMS.txt
+          draft=$(gh api "repos/$GITHUB_REPOSITORY/releases" |
+            jq -er --arg title "叠光 LumaSplice v$VERSION " '
+              [.[] | select(.draft and (.name // "" | startswith($title)))] |
+              if length == 1 then .[0].id else error("Expected one matching draft") end')
+          for file in "LumaSplice-$VERSION-Mac-arm64.pkg" "LumaSplice-$VERSION-Windows-x64.exe" SHA256SUMS.txt; do
+            release=$(gh api "repos/$GITHUB_REPOSITORY/releases/$draft")
+            jq -e '.draft == true' <<< "$release"
+            digest="sha256:$(sha256sum "$file" | cut -d' ' -f1)"
+            if jq -e --arg file "$file" --arg sha "$digest" '
+              any(.assets[]; .name == $file and .state == "uploaded" and .digest == $sha)
+            ' <<< "$release"; then
+              continue
+            fi
+            url="https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$draft/assets?name=$file"
+            curl --fail-with-body -sS -X POST -H "Authorization: Bearer $GH_TOKEN" \
+              -H "Content-Type: application/octet-stream" --data-binary "@$file" "$url" |
+              jq -e --arg sha "$digest" '.state == "uploaded" and .digest == $sha'
+          done
