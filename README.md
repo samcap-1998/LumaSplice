@@ -2,13 +2,17 @@
 
 一款轻量的本地视频剪辑器。你可以手动剪辑，也可以让 Codex 等 MCP 客户端操作同一条时间线，回到画面里检查每一次修改。
 
-Local-first video editor with a Chinese interface and 36 MCP tools. Run it with Node.js and a desktop browser. No account or npm install required.
+Local-first video editor with a Chinese interface and 36 MCP tools. Download the Windows x64 or Apple Silicon installer below, or run from source with Node.js. No account required.
 
-**0.4.0 预览版** · [使用手册](GUIDE.md) · [MCP 工具表](GUIDE.md#接入-codex-和其他-mcp-客户端) · [参与开发](CONTRIBUTING.md) · [MIT](LICENSE)
+**下载安装 v0.4.0 预览版**　[Windows x64 · EXE](https://github.com/samcap-1998/LumaSplice/releases/download/v0.4.0/LumaSplice-0.4.0-Windows-x64.exe)　|　[Mac Apple Silicon · PKG](https://github.com/samcap-1998/LumaSplice/releases/download/v0.4.0/LumaSplice-0.4.0-Mac-arm64.pkg)　|　[安装说明与校验文件](https://github.com/samcap-1998/LumaSplice/releases/tag/v0.4.0)
+
+桌面版内置 Node.js。Mac 版需要 macOS 14 或更新版本，不支持 Intel Mac。两版均未使用开发者证书签名，Mac 版未公证，系统可能阻止安装。
+
+[源码启动](#从源码启动) · [使用手册](GUIDE.md) · [MCP 工具表](GUIDE.md#接入-codex-和其他-mcp-客户端) · [参与开发](CONTRIBUTING.md) · [MIT](LICENSE)
 
 ![叠光中打开的内置示例《山野来信》，左侧为调色与直方图，下方为五轨时间线](assets/editor.jpg)
 
-## 跑起来
+## 从源码启动
 
 在仓库根目录使用 [Node.js](https://nodejs.org/) 22 或更新版本运行一条命令。
 
@@ -50,7 +54,7 @@ codex mcp add lumasplice -- node "$PWD/mcp.js"
 | 倒放、运动补帧、逐帧视频导出 | 另装 FFmpeg，编码格式取决于本机构建 |
 | 通过素材目录读取音视频时长 | 在 PATH 中提供 ffprobe |
 
-当前以源码预览为主。桌面安装包尚未完成开发者签名和公证。调色为 SDR，跟踪与防抖以平移为主。正式交付前请核对目标平台的编码兼容性和音画同步。
+调色为 SDR，跟踪与防抖以平移为主。正式交付前请核对目标平台的编码兼容性和音画同步。
 
 ## 贡献与许可
 
