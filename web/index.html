@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#17191d" />
+    <title>叠光 · LumaSplice</title>
+    <link rel="stylesheet" href="/style.css" />
+    <link rel="icon" href="data:," />
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <svg viewBox="0 0 32 32">
+          <path fill="#c2f86c" d="M3 5h13L9 18H0zM18 5h12L19 26H7z" />
+          <path fill="#719747" d="M22 26l7-13v13z" /></svg
+        >叠光 <small>LumaSplice</small>
+      </div>
+      <div class="menu">
+        <button data-act="menu">文件 <span data-ico="down"></span></button>
+        <div id="files" hidden>
+          <button data-act="new">新建空白工程</button><button data-act="open">打开工程文件…</button>
+          <button data-act="save">保存当前工程　⌘ S</button
+          ><button data-act="download">下载工程文件</button> <button data-act="srt">导入 SRT 字幕</button
+          ><button data-act="subs">下载 SRT 字幕</button>
+        </div>
+      </div>
+      <div class="name">
+        <input aria-label="工程名称" id="name" maxlength="120" /><span id="saved"></span>
+      </div>
+      <div class="right">
+        <button data-act="help" id="mcp"><i></i>MCP</button
+        ><button data-act="keys" title="快捷键" aria-label="快捷键" data-ico="help"></button
+        ><button data-act="save" title="保存工程" aria-label="保存工程" data-ico="save"></button
+        ><button class="accent" data-act="export"><span data-ico="export"></span>导出</button>
+      </div>
+    </header>
+    <main>
+      <nav></nav>
+      <aside id="panel">
+        <div class="title" id="section"></div>
+        <div id="bin"></div>
+      </aside>
+      <section id="stage">
+        <div class="title">
+          <span>预览</span>
+          <div>
+            <select id="ratio" aria-label="画幅"></select
+            ><select id="fps" aria-label="帧率"></select>
+          </div>
+        </div>
+        <div id="screen"><canvas aria-label="预览画面"></canvas></div>
+        <div id="player">
+          <div id="clock"></div>
+          <div id="controls"></div>
+          <button data-act="full" aria-label="全屏" title="全屏" data-ico="full"></button>
+        </div>
+      </section>
+      <aside id="inspector"></aside>
+    </main>
+    <section id="timeline">
+      <div id="sequences">
+        <div id="tabs" role="tablist" aria-label="工程时间线"></div>
+        <button
+          data-act="sequence:create"
+          title="新建时间线"
+          aria-label="新建时间线"
+          data-ico="plus"
+        ></button>
+        <div class="sequence-ops">
+          <button data-act="sequence:duplicate">创建变体</button>
+          <button data-act="sequence:rename">重命名</button>
+          <button data-act="sequence:transfer">跨线剪辑</button>
+          <button
+            data-act="sequence:manage"
+            title="管理时间线"
+            aria-label="管理时间线"
+            data-ico="more"
+          ></button>
+        </div>
+      </div>
+      <div id="tools"></div>
+      <div id="tracks">
+        <div id="heads"></div>
+        <div id="scroll"><div id="lanes"></div></div>
+      </div>
+    </section>
+    <input type="file" id="pick" multiple accept="image/*,video/*,audio/*,.srt" hidden />
+    <input type="file" id="project" accept=".json" hidden />
+    <input type="file" id="subtitle" accept=".srt" hidden />
+    <dialog>
+      <div id="modal"></div>
+      <div id="actions"></div>
+    </dialog>
+    <div role="status" id="toast" hidden></div>
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>

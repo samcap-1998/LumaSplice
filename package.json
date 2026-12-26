@@ -1,0 +1,16 @@
+{
+  "name": "lumasplice",
+  "version": "0.4.0",
+  "private": true,
+  "description": "Local-first, lightweight video editor with an MCP interface",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "mcp": "node mcp.js",
+    "test": "node --test test/*.test.js"
+  }
+}
